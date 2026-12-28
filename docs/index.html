@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#11172b">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'">
-  <meta name="description" content="42 道行为自评题，看看认知、情绪、社交、逆境、原则、身心和技术七个维度的近期表现。">
+  <meta name="description" content="70 道混排的日常行为与情境选择题，生成七维行为画像和一周小实验。">
   <title>七维观察室 · 七项能力自评</title>
   <link rel="icon" href="./star.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./style.css">
-  <script type="module" src="./app.mjs"></script>
+  <link rel="stylesheet" href="./style.css?v=2">
+  <script type="module" src="./app.mjs?v=2"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳至主要内容</a>
@@ -18,18 +18,21 @@
       <img src="./star.svg" alt="" width="38" height="38">
       <span>七维观察室 <small>SEVEN Q LAB</small></span>
     </a>
-    <a class="nav-link" href="#method"><span aria-hidden="true">◎</span> 评分说明</a>
+    <nav class="header-nav" aria-label="关于测试">
+      <a class="nav-link" href="#method">评分说明</a>
+      <a class="nav-link" href="./references.html">研究来源</a>
+    </nav>
   </header>
   <main id="main" class="wrap" tabindex="-1">
     <section id="home" class="view home-view" aria-labelledby="home-title">
       <div class="hero">
         <div class="hero-copy">
-          <span class="eyebrow"><i></i> 个人能力自评 / 01</span>
-          <h1 id="home-title" tabindex="-1">你的能力，有<span>七种颜色</span><em>。</em></h1>
-          <p>从思考方式到情绪管理、身心习惯和技术应用，用七个角度看一看过去四周的自己。</p>
+          <span class="eyebrow"><i></i> 行为观察 / YOUTH EDITION</span>
+          <h1 id="home-title" tabindex="-1">最近的你，有<span>七种颜色</span><em>。</em></h1>
+          <p>群消息让人上头时怎么回？计划突然泡汤会怎么换路？从学习、实习、朋友相处和数字生活里，看看你最近常用哪些做法。</p>
           <div class="hero-actions">
             <a class="button primary" id="start" href="#quiz">开始测试 <span aria-hidden="true">↗</span></a>
-            <span class="hero-time">42 题 <b>·</b> 约 5–8 分钟</span>
+            <span class="hero-time">70 道混排题 <b>·</b> 约 12–18 分钟</span>
           </div>
         </div>
         <div class="observatory" aria-hidden="true">
@@ -39,7 +42,7 @@
       </div>
       <div class="section-heading">
         <div><p class="kicker">01 / 维度一览</p><h2>这次会观察什么？</h2></div>
-        <p>每个维度独立计分，不设总分。</p>
+        <p>不测标准 IQ，不排人群名次。</p>
       </div>
       <div class="dimensions" id="dimensions"></div>
     </section>
@@ -48,8 +51,8 @@
       <a class="back-link" href="#home">← 返回首页</a>
       <div class="page-intro">
         <p class="kicker">02 / 能力自评</p>
-        <h1 id="quiz-title" tabindex="-1">想一想过去四周</h1>
-        <p>请选择符合实际的选项，而不是你希望自己做到的频率。答案仅保存在当前浏览器标签页。</p>
+        <h1 id="quiz-title" tabindex="-1">选最像你的做法</h1>
+        <p>不用猜哪项「更好」。遇到没有经历或不好判断的题，可以选「不适用 / 不确定」。当前标签页刷新后可继续。</p>
       </div>
       <div class="sheet quiz-sheet" id="quiz-sheet"></div>
     </section>
@@ -59,7 +62,7 @@
       <div class="page-intro">
         <p class="kicker">03 / 观测报告</p>
         <h1 id="results-title" tabindex="-1">你的七维观测报告</h1>
-        <p>这是一次关于近期行为的自我观察，不是标准化智力测验、心理诊断或人群排名。</p>
+        <p>看最近有哪些做法在帮你、哪一个动作值得试。它不是标准化智力测验、心理诊断或人群排名。</p>
       </div>
       <div id="report"></div>
     </section>
@@ -69,25 +72,26 @@
       <div class="page-intro">
         <p class="kicker">附录 / 计分和隐私</p>
         <h1 id="method-title" tabindex="-1">怎么看这些分数？</h1>
-        <p>分数用于观察自己的行为频率，不用于和别人比较。</p>
+        <p>分数用来整理近期的行为与情境选择，不用于和别人比较。</p>
       </div>
       <div class="sheet method-sheet">
         <h2>从选择到得分</h2>
-        <p>每个维度有 6 题。按「几乎从不」到「几乎总是」计 0 到 4 分，反向题按 4 到 0 分计。每维最多 24 分，以「该维总分 ÷ 24 × 100」四舍五入得到 0–100 分。七个维度不合成总分。</p>
-        <h2>频率对照表</h2>
-        <p>区间按五档作答频率的分值中点划分，不来自人群常模。若该维度正向题全选「经常」、反向题全选「很少」，会得到 75 分。</p>
+        <p>每个维度 10 题：8 道近期行为、2 道假设情境。行为题按五档计 0–4 分，反向陈述倒计；情境题按该题观察的做法分为四档，换算为 0、4/3、8/3、4 分。情境选项没有通用的「标准答案」。以有效题平均分乘 25 并四舍五入，得到 0–100 分。七个维度不相加。</p>
+        <p>「不适用 / 不确定」不计分。每个分项至少要有 2 道有效题，每个维度至少要有 7 道、且三个分项都能计分，才显示维度分数。题目混排，情境选项顺序也会打乱，重新测试会重新抽取顺序。</p>
+        <h2>标签和区间是两回事</h2>
+        <p>报告标签结合三个分项有没有拉开差距、是否有较有依据的做法。相同的维度分数，也可能有不同的标签。下表只提供练习方向，不是群体常模，也没有及格线。</p>
         <div id="method-reference"></div>
         <h2>有哪些局限？</h2>
-        <p>题目为本站原创自评，未经信效度检验。IQ 项实际反映认知习惯，分数不能换算成标准 IQ；MQ 不是道德评级；PQ 也不代表身体指标或医学结论。环境、机会和记忆都会影响作答。没有机会实践的行为不适合单凭分数判断能力。</p>
+        <p>题目按年轻人的日常情境原创，未经信效度检验。IQ 是日常认知习惯，不是标准 IQ；MQ 不是人品评级；PQ 不代表体能或健康状况。作答受机会、环境和记忆影响，情境意向不是发生过的事实，分数接近时不要据此分强弱。<a href="./references.html">查看研究与机构资料 →</a></p>
         <h2>答案会发给谁？</h2>
-        <p>答题和基础解析在浏览器里完成。答案暂存在当前标签页的会话存储中，方便刷新后继续；可以在报告页重新测试并清除旧答案。可选 AI 功能生成的提示词只包含七项分数和区间标签，不含逐题答案；只有你主动粘贴并发送时，第三方才会收到它。</p>
+        <p>答题和报告在浏览器里完成，答案暂存在当前标签页的会话存储中；报告页的「重新测试」会清除本次记录。可选 AI 提示词包含分数、分项摘要和你选择的场景与时间，不含逐题答案；预览、复制或打开 AI 首页都不会发送数据，只有你主动粘贴并发送时，第三方才会收到。</p>
       </div>
     </section>
     <noscript><p class="sheet method-sheet">请启用 JavaScript 后使用问卷和计分功能。</p></noscript>
   </main>
   <footer class="site-footer wrap">
     <span><strong>七维观察室</strong> <span class="footer-divider">/</span> SEVEN Q LAB</span>
-    <span>仅供自我探索 <span class="footer-divider">·</span> <a href="#method">计分与隐私</a></span>
+    <span>仅供自我探索 <span class="footer-divider">·</span> <a href="#method">计分与隐私</a> <span class="footer-divider">·</span> <a href="./references.html">研究来源</a></span>
   </footer>
 </body>
 </html>
