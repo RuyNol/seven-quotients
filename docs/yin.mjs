@@ -72,16 +72,7 @@ function updateCounts() {
 }
 
 function setError(message = '') {
-  if (error.textContent !== message) error.textContent = message;
-  for (const input of choices.querySelectorAll('input')) {
-    if (message) {
-      input.setAttribute('aria-invalid', 'true');
-      input.setAttribute('aria-describedby', error.id);
-    } else {
-      input.removeAttribute('aria-invalid');
-      input.removeAttribute('aria-describedby');
-    }
-  }
+  error.textContent = message;
 }
 
 function showQuestion() {
@@ -92,24 +83,23 @@ function showQuestion() {
   $('yin-progress').value = position + 1;
   questionTitle.textContent = question.text;
   choices.replaceChildren(...question.choices.map(({ text }, index) => {
-    const option = document.createElement('label');
+    const option = document.createElement('button');
     option.className = 'yin-choice';
-    const input = document.createElement('input');
-    input.type = 'radio';
-    input.name = 'choice';
-    input.value = String(index);
-    input.checked = selected === index;
+    option.type = 'button';
+    option.dataset.choice = String(index);
+    option.setAttribute('aria-pressed', String(selected === index));
     const letter = document.createElement('span');
     letter.className = 'yin-choice-letter';
     letter.textContent = 'ABCD'[index];
     letter.setAttribute('aria-hidden', 'true');
     const label = document.createElement('span');
     label.textContent = text;
-    option.append(input, letter, label);
+    option.append(letter, label);
     return option;
   }));
   previous.disabled = position === 0;
-  next.textContent = position === questions.length - 1 ? '查看报告 →' : '下一题 →';
+  next.textContent = position === questions.length - 1 ? '查看报告 →' : '保留答案，下一题 →';
+  next.hidden = selected === undefined;
   skipNote.hidden = selected !== null;
   setError();
   updateCounts();
@@ -203,13 +193,11 @@ enter.addEventListener('click', async () => {
   }
 });
 
-choices.addEventListener('change', (event) => {
-  const { target } = event;
-  if (!(target instanceof HTMLInputElement) || target.name !== 'choice' || !target.checked) return;
-  answers.set(questions[position].id, Number(target.value));
-  skipNote.hidden = true;
-  setError();
-  updateCounts();
+choices.addEventListener('click', (event) => {
+  const option = event.target.closest('button[data-choice]');
+  if (!option) return;
+  answers.set(questions[position].id, Number(option.dataset.choice));
+  advance();
 });
 
 form.addEventListener('submit', (event) => {
@@ -217,7 +205,7 @@ form.addEventListener('submit', (event) => {
   if (quiz.hidden) return;
   if (!answers.has(questions[position].id)) {
     setError('请选择一项，或点「跳过此题」。');
-    choices.querySelector('input')?.focus();
+    choices.querySelector('button')?.focus();
     return;
   }
   advance();

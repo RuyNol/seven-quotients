@@ -138,7 +138,7 @@
 .yin-choices { display: grid; gap: 7px; }
 .yin-choice {
   display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: 8px;
   min-height: 48px;
@@ -147,15 +147,15 @@
   border-radius: 10px;
   background: var(--surface);
   color: var(--text);
+  text-align: left;
   font-size: .94rem;
   line-height: 1.5;
   cursor: pointer;
   overflow-wrap: anywhere;
 }
-.yin-choice:has(input:checked) { border-color: var(--accent); background: #41304b; }
-.yin-choice:has(input:focus-visible) { outline: 2px solid #ffeaab; outline-offset: 1px; }
+.yin-choice[aria-pressed="true"] { border-color: var(--accent); background: #41304b; }
+.yin-choice:focus-visible { outline: 2px solid #ffeaab; outline-offset: 1px; }
 .yin-choice:hover { border-color: #b397ba; }
-.yin-choice input { accent-color: var(--accent); width: 17px; height: 17px; margin: 0; }
 .yin-choice-letter { color: var(--accent); font: 750 .79rem ui-monospace, monospace; }
 .yin-question-feedback { color: var(--muted); font-size: .87rem; }
 .yin-question-feedback p:not(:empty) { margin-top: 8px; }

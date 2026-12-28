@@ -1,10 +1,16 @@
 const productionOrigin = 'https://ruynol.github.io';
-const pages = new Set(['/seven-quotients/', '/seven-quotients/index.html', '/seven-quotients/references.html']);
-const counter = 'https://abacus.jasoncameron.dev/hit/ruynol.github.io/seven-quotients-pageviews';
+const counterBase = 'https://abacus.jasoncameron.dev/hit/ruynol.github.io/';
+const counters = new Map([
+  ['/seven-quotients/', 'seven-quotients-pageviews'],
+  ['/seven-quotients/index.html', 'seven-quotients-pageviews'],
+  ['/seven-quotients/references.html', 'seven-quotients-pageviews'],
+  ['/seven-quotients/yin.html', 'seven-quotients-edition-b-pageviews'],
+]);
 
 async function showVisits() {
   const badge = document.querySelector('[data-site-visits]');
-  if (!badge || location.origin !== productionOrigin || !pages.has(location.pathname) || navigator.globalPrivacyControl === true || navigator.doNotTrack === '1') return;
+  const counter = counters.get(location.pathname);
+  if (!badge || location.origin !== productionOrigin || !counter || navigator.globalPrivacyControl === true || navigator.doNotTrack === '1') return;
 
   badge.hidden = false;
   const value = badge.querySelector('span');
@@ -12,7 +18,7 @@ async function showVisits() {
   const timeout = setTimeout(() => controller.abort(), 4500);
   try {
     // Only the fixed public counter identifier is sent; no quiz data or page URL.
-    const response = await fetch(counter, {
+    const response = await fetch(`${counterBase}${counter}`, {
       cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error', signal: controller.signal,
     });
     if (!response.ok) throw new Error('Counter unavailable');

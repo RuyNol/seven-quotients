@@ -18,6 +18,7 @@ const files = new Map([
 const prefix = '/seven-quotients/';
 const productionSite = 'https://ruynol.github.io/seven-quotients/';
 const counterUrl = 'https://abacus.jasoncameron.dev/hit/ruynol.github.io/seven-quotients-pageviews';
+const yinCounterUrl = 'https://abacus.jasoncameron.dev/hit/ruynol.github.io/seven-quotients-edition-b-pageviews';
 const server = createServer(async (request, response) => {
   const path = new URL(request.url, 'http://localhost').pathname;
   const filename = path.startsWith(prefix) ? path.slice(prefix.length) || 'index.html' : null;
@@ -49,8 +50,8 @@ async function screenshot(page, filename) {
   await page.screenshot({ path: join(process.env.SCREENSHOT_DIR, filename), fullPage: true });
 }
 
-async function stubCounter(page, respond = () => ({ json: { value: 123 } })) {
-  await page.route(counterUrl, async (route) => route.fulfill({
+async function stubCounter(page, respond = () => ({ json: { value: 123 } }), endpoint = counterUrl) {
+  await page.route(endpoint, async (route) => route.fulfill({
     headers: { 'access-control-allow-origin': '*' }, ...await respond(route.request()),
   }));
 }
@@ -86,48 +87,41 @@ test('completes 42 shuffled items, preserves choices on reload, and scores corre
     assert.equal(await page.locator('.dimension').count(), 7);
     await screenshot(page, 'home-desktop.png');
     await page.getByRole('link', { name: '开始测试' }).click();
-    await page.getByRole('button', { name: '下一页' }).click();
-    assert.match(await page.getByRole('alert').innerText(), /还没处理/);
-    assert.equal(await page.locator(':focus').getAttribute('name'), 'answer-0');
+    await page.locator('#question-title').waitFor();
+    assert.equal(await page.locator('#quiz-next').isVisible(), false);
 
     const seed = await page.evaluate(() => JSON.parse(sessionStorage.getItem('seven-q-v3')).seed);
     const { order, choiceOrder } = makeQuiz(seed);
     const points = { IQ: 4, EQ: 3, SQ: 2, AQ: 1, MQ: 0, PQ: 3, TQ: 2 };
     const sceneChoicesByDimension = { IQ: [0, 1], EQ: [2, 2], SQ: [1, 1], AQ: [1, 1], MQ: [0, 0], PQ: [2, 2], TQ: [1, 1] };
-    let sceneReloadChecked = false;
-    for (let step = 0; step < pageCount; step++) {
-      const first = step * pageSize;
-      await page.getByRole('heading', { name: `第 ${first + 1}–${first + pageSize} 题`, exact: true }).waitFor();
-      assert.equal(await page.locator('fieldset:visible').count(), pageSize);
-      assert.equal(await page.locator('#quiz-steps').getByText(/IQ|EQ|SQ|AQ|MQ|PQ|TQ/).count(), 0);
-      const current = order.slice(first, first + pageSize);
-      for (const [index, { id, dimension, reverse, kind, choices, text }] of current.entries()) {
-        const field = page.locator(`#field-${index}`);
-        assert.ok((await field.locator('legend').innerText()).includes(text));
-        let label;
-        if (kind === 'scenario') {
-          assert.deepEqual(await field.locator('label:not(.skip-option) span').allTextContents(), choiceOrder[id].map((value) => choices[value]));
-          label = choices[sceneChoicesByDimension[dimension][Number(id.split('-')[1]) - 5]];
-        } else {
-          label = options[reverse ? 4 - points[dimension] : points[dimension]];
-        }
-        assert.equal(await field.locator('input').first().getAttribute('name'), `answer-${index}`);
-        await field.getByText(label, { exact: true }).click();
-      }
-      if (step === 0 || !sceneReloadChecked && current.some(({ kind }) => kind === 'scenario')) {
-        const sceneChoices = await page.locator('.scenario-options label span').allTextContents();
+    for (const [index, { id, dimension, reverse, kind, choices, text }] of order.entries()) {
+      assert.equal(await page.locator('#quiz-position').innerText(), `第 ${index + 1} / 42 题`);
+      assert.equal(await page.locator('#question-title').innerText(), text);
+      const field = page.locator('.options');
+      const choiceLabel = kind === 'scenario' ? choices[sceneChoicesByDimension[dimension][Number(id.split('-')[1]) - 5]] : options[reverse ? 4 - points[dimension] : points[dimension]];
+      if (kind === 'scenario') assert.deepEqual(await field.locator('button:not(.skip-option)').allTextContents(), choiceOrder[id].map((value) => choices[value]));
+      const choice = field.getByRole('button', { name: choiceLabel, exact: true });
+      if (index === 0) {
+        await choice.focus();
+        await choice.press('ArrowRight');
+        assert.equal(await page.locator('#quiz-position').innerText(), '第 1 / 42 题');
+        await choice.press('Enter');
+        assert.equal(await page.locator('#quiz-position').innerText(), '第 2 / 42 题');
         await page.reload();
-        assert.equal(await page.locator('input:checked').count(), pageSize);
-        assert.equal(await page.locator('#quiz-count').innerText(), `已处理 ${first + pageSize} / 42 题`);
-        assert.deepEqual(await page.locator('.scenario-options label span').allTextContents(), sceneChoices);
-        if (sceneChoices.length) sceneReloadChecked = true;
+        await page.locator('#question-title').waitFor();
+        assert.equal(await page.locator('#quiz-position').innerText(), '第 2 / 42 题');
+        assert.equal(await page.locator('#quiz-count').innerText(), '已处理 1 / 42 题');
+        await page.locator('#quiz-prev').click();
+        assert.equal(await choice.getAttribute('aria-pressed'), 'true');
+        await field.locator('button:not([aria-pressed="true"])').first().click();
+        await page.locator('#quiz-prev').click();
+        assert.equal(await choice.getAttribute('aria-pressed'), 'false');
       }
-      await page.getByRole('button', { name: step === pageCount - 1 ? '查看报告' : '下一页' }).click();
+      await choice.click();
     }
 
     await page.waitForURL('**/#results');
     await page.getByRole('heading', { name: '七项得分与行为标签' }).waitFor();
-    assert.equal(sceneReloadChecked, true);
     assert.deepEqual(await page.locator('.score-list li b').evaluateAll((nodes) => nodes.map((node) => Number.parseInt(node.textContent, 10))), [100, 67, 67, 50, 21, 67, 50]);
     assert.equal(await page.locator('.insight').count(), 7);
     assert.equal(await page.locator('.response-evidence').count(), 7);
@@ -155,9 +149,10 @@ test('completes 42 shuffled items, preserves choices on reload, and scores corre
     page.once('dialog', (dialog) => dialog.accept());
     await page.getByRole('button', { name: '重新测试' }).click();
     await page.waitForURL('**/#quiz');
-    await page.getByRole('heading', { name: `第 1–${pageSize} 题`, exact: true }).waitFor();
+    await page.locator('#question-title').waitFor();
+    assert.equal(await page.locator('#quiz-position').innerText(), '第 1 / 42 题');
     assert.match(await page.locator('#quiz-count').innerText(), /0 \/ 42/);
-    assert.equal(await page.locator('input:checked').count(), 0);
+    assert.equal(await page.locator('.options [aria-pressed="true"]').count(), 0);
     const newSeed = await page.evaluate(() => JSON.parse(sessionStorage.getItem('seven-q-v3')).seed);
     assert.notEqual(seed, newSeed);
     assert.deepEqual(errors, []);
@@ -177,12 +172,11 @@ test('works at mobile widths and redirects a report without answers', async () =
     await page.goto(`${url}#results`);
     await page.waitForURL('**/#quiz');
     await noOverflow();
-    await page.getByRole('button', { name: `第 ${pageCount} 页`, exact: true }).click();
-    for (const field of await page.locator('fieldset:visible').all()) await field.getByText(skipLabel, { exact: true }).click();
-    await page.getByRole('button', { name: '查看报告' }).click();
-    await page.getByRole('heading', { name: `第 1–${pageSize} 题`, exact: true }).waitFor();
-    assert.match(await page.getByRole('alert').innerText(), /还没处理/);
-    assert.equal(await page.locator(':focus').getAttribute('name'), 'answer-0');
+    await page.getByRole('button', { name: `第 ${(pageCount - 1) * pageSize + 1}–42 题`, exact: true }).click();
+    for (let index = 0; index < pageSize; index++) await page.getByRole('button', { name: skipLabel, exact: true }).click();
+    assert.equal(await page.locator('#quiz-position').innerText(), '第 1 / 42 题');
+    assert.match(await page.locator('#quiz-form [role="status"]').innerText(), /还有题目未处理/);
+    assert.equal(await page.locator(':focus').getAttribute('id'), 'question-title');
     await noOverflow();
     await page.setViewportSize({ width: 320, height: 680 });
     await noOverflow();
@@ -226,7 +220,7 @@ test('footer uses one shared counter per page load and sends no referral, cookie
     await page.locator('[data-site-visits]').getByText('1,234 次', { exact: true }).waitFor();
     await page.getByRole('link', { name: '开始测试' }).click();
     await page.locator('#quiz-form').waitFor();
-    await page.locator('fieldset').first().locator('label').first().click();
+    await page.locator('.options button').first().click();
     assert.equal(requests.length, 1);
     await page.reload();
     await page.locator('[data-site-visits]').getByText('1,235 次', { exact: true }).waitFor();
@@ -267,6 +261,7 @@ test('adult quiz requires explicit entry, completes 24 mixed items and keeps its
   try {
     const page = await context.newPage();
     await stubCounter(page);
+    await stubCounter(page, undefined, yinCounterUrl);
     const external = [];
     const adultRequests = [];
     const errors = [];
@@ -274,7 +269,7 @@ test('adult quiz requires explicit entry, completes 24 mixed items and keeps its
     page.on('pageerror', (error) => errors.push(String(error)));
     page.on('request', (request) => {
       if (!trackingAdultPage) return;
-      if (!request.url().startsWith(url)) external.push(request.url());
+      if (!request.url().startsWith(url) && request.url() !== yinCounterUrl) external.push(request.url());
       adultRequests.push(request.url());
     });
     await page.goto(url);
@@ -293,9 +288,7 @@ test('adult quiz requires explicit entry, completes 24 mixed items and keeps its
     const storageBefore = await stored();
     await page.locator('#yin-enter').click();
     await page.locator('#yin-quiz').waitFor();
-    await page.locator('#yin-next').click();
-    assert.match(await page.locator('#yin-question-error').innerText(), /请选择/);
-    assert.equal(await page.locator(':focus').getAttribute('name'), 'choice');
+    assert.equal(await page.locator('#yin-next').isVisible(), false);
     const authored = new Map(yinDimensions.flatMap(({ id, items }) => items.map((item) => [item.text, { id, ...item }])));
     const encountered = new Set();
     const skipped = new Set();
@@ -313,14 +306,20 @@ test('adult quiz requires explicit entry, completes 24 mixed items and keeps its
       }
       const pointsToPick = id === 'care' ? Math.min(...points) : Math.max(...points);
       const choice = choices[points.indexOf(pointsToPick)];
-      await page.locator('#yin-choices').getByText(choice, { exact: true }).click();
-      if (index === 1) {
+      const answer = page.locator('#yin-choices').getByRole('button', { name: choice, exact: true });
+      if (index === 0) {
+        await answer.focus();
+        await answer.press('ArrowRight');
+        assert.equal(await page.locator('#yin-progress-label').innerText(), '第 1 / 24 题');
+        await answer.press('Enter');
+        assert.equal(await page.locator('#yin-progress-label').innerText(), '第 2 / 24 题');
         await page.locator('#yin-previous').click();
-        await page.locator('#yin-next').click();
-        assert.equal(await page.locator('#yin-choices input:checked').count(), 1);
+        assert.equal(await answer.getAttribute('aria-pressed'), 'true');
         await noOverflow();
+        await page.locator('#yin-next').click();
+      } else {
+        await answer.click();
       }
-      await page.locator('#yin-next').click();
     }
     await page.locator('#yin-results').waitFor();
     assert.equal(encountered.size, 24);
@@ -334,11 +333,43 @@ test('adult quiz requires explicit entry, completes 24 mixed items and keeps its
     assert.deepEqual(await stored(), storageBefore);
     assert.deepEqual(external, []);
     assert.deepEqual(errors, []);
-    assert.ok(!adultRequests.some((request) => request.includes('visits.mjs')));
+    assert.ok(!adultRequests.includes(counterUrl));
     await noOverflow();
     await screenshot(page, 'yin-report-mobile.png');
     await page.reload();
     await page.locator('#yin-enter').waitFor();
     assert.equal(await page.locator('#yin-results').isVisible(), false);
+  } finally { await context.close(); }
+});
+
+test('adult footer has its own load counter and never sends answers or increases on quiz navigation', async () => {
+  const context = await browser.newContext({ viewport: { width: 320, height: 720 } });
+  try {
+    const page = await context.newPage();
+    const origin = await counterTestSite(page);
+    await context.addCookies([{ name: 'test_cookie', value: 'do-not-share', url: new URL(yinCounterUrl).origin, sameSite: 'None', secure: true }]);
+    const requests = [];
+    let sharedHits = 0;
+    await stubCounter(page, () => { sharedHits++; return { json: { value: 123 } }; });
+    await stubCounter(page, async (request) => {
+      requests.push({ method: request.method(), body: request.postData(), headers: await request.allHeaders() });
+      return { json: { value: 76 + requests.length } };
+    }, yinCounterUrl);
+    await page.goto(`${origin}yin.html`);
+    await page.locator('[data-site-visits]').getByText('77 次', { exact: true }).waitFor();
+    await page.locator('#yin-enter').click();
+    await page.locator('#yin-choices button').first().click();
+    assert.equal(await page.locator('#yin-progress-label').innerText(), '第 2 / 24 题');
+    assert.equal(requests.length, 1);
+    await page.reload();
+    await page.locator('[data-site-visits]').getByText('78 次', { exact: true }).waitFor();
+    assert.equal(sharedHits, 0);
+    assert.equal(requests.length, 2);
+    for (const { method, body, headers } of requests) {
+      assert.equal(method, 'GET');
+      assert.equal(body, null);
+      assert.equal(headers.referer, undefined);
+      assert.equal(headers.cookie, undefined);
+    }
   } finally { await context.close(); }
 });

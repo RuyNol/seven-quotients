@@ -5,13 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#191425">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src https://abacus.jasoncameron.dev/hit/ruynol.github.io/seven-quotients-edition-b-pageviews; base-uri 'none'; form-action 'none'">
   <meta name="description" content="仅限成年人参与的虚构情境小测。答题和计分仅在当前页面进行。">
   <title>“yin”商测试（18+）</title>
   <link rel="icon" href="./star.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./style.css?v=3">
-  <link rel="stylesheet" href="./yin.css">
-  <script type="module" src="./yin.mjs"></script>
+  <link rel="stylesheet" href="./style.css?v=3.1">
+  <link rel="stylesheet" href="./yin.css?v=3.1">
+  <script type="module" src="./yin.mjs?v=3.1"></script>
+  <script type="module" src="./visits.mjs?v=3.1"></script>
 </head>
 <body class="yin-page">
   <a class="skip-link" href="#main">跳至主要内容</a>
@@ -51,7 +52,7 @@
       <div class="yin-intro">
         <p class="yin-kicker"><span aria-hidden="true"></span> “yin”商测试（18+） / 01</p>
         <h1 id="yin-quiz-title">选你更可能的做法</h1>
-        <p>24 道情境与偏好题。按直觉或想象选；不适用、不确定或不想答，都可以跳过。</p>
+        <p>24 道情境与偏好题。选完自动进入下一题，可返回改答，也可以跳过。</p>
       </div>
       <form id="yin-form" class="yin-form sheet" novalidate>
         <div class="yin-progress-copy">
@@ -124,7 +125,8 @@
   </main>
   <footer class="site-footer wrap yin-footer">
     <span><strong>七维观察室</strong> <span class="footer-divider">/</span> AFTER HOURS</span>
-    <span>仅供自我探索 <span class="footer-divider">·</span> <a href="./#home">回到首页</a></span>
+    <span class="visit-badge" data-site-visits hidden>本页累计访问 <span>统计中…</span></span>
+    <span>仅供自我探索 <span class="footer-divider">·</span> <a href="./#method">计分与隐私</a> <span class="footer-divider">·</span> <a href="./#home">回到首页</a></span>
   </footer>
 </body>
 </html>

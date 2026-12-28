@@ -7,14 +7,16 @@ const labels = { home: '七项能力自评', quiz: '答题', results: '观测报
 let saved;
 try { saved = JSON.parse(sessionStorage.getItem(storageKey)); } catch { /* Storage is optional. */ }
 let answers = normalizeAnswers(saved?.answers);
-let step = Number.isInteger(saved?.step) && saved.step >= 0 && saved.step < pageCount ? saved.step : 0;
 let seed = Number.isInteger(saved?.seed) && saved.seed >= 0 && saved.seed < 2 ** 32 ? saved.seed : newSeed();
 let quiz = makeQuiz(seed);
+const firstMissing = () => quiz.order.findIndex(({ id }) => !isAnswer(id, answers[id]));
+let position = Number.isInteger(saved?.position) && saved.position >= 0 && saved.position < questions.length
+  ? saved.position : (firstMissing() + questions.length) % questions.length;
 let activeView;
 let methodReturn = 'home';
 
 function persist() {
-  try { sessionStorage.setItem(storageKey, JSON.stringify({ answers, step, seed })); } catch { /* Keep this session usable. */ }
+  try { sessionStorage.setItem(storageKey, JSON.stringify({ answers, position, seed })); } catch { /* Keep this session usable. */ }
 }
 
 function creature(index) {
@@ -47,101 +49,68 @@ function referenceTable() {
 }
 get('method-reference').innerHTML = referenceTable();
 
-function pageQuestions(index) {
-  return quiz.order.slice(index * pageSize, (index + 1) * pageSize);
-}
-
-function updateProgress() {
-  const done = Object.keys(answers).length;
-  get('quiz-count').textContent = `已处理 ${done} / ${questions.length} 题`;
-  get('quiz-progress').value = done;
-  get('quiz-steps').querySelectorAll('button').forEach((button, index) => {
-    const complete = pageQuestions(index).every(({ id }) => isAnswer(id, answers[id]));
-    button.classList.toggle('done', complete);
-    button.setAttribute('aria-label', `第 ${index + 1} 页${complete ? '，已处理' : ''}`);
-  });
-}
-
-function setStep(index, missing) {
-  step = index;
+function goToQuestion(index, notice = '') {
+  position = index;
   persist();
-  renderQuiz();
-  get('question-group-title').focus();
-  if (missing !== undefined) showQuizError(missing);
+  renderQuiz(notice);
+  get('question-title').focus({ preventScroll: true });
+  get('quiz-sheet').scrollIntoView({ block: 'start' });
 }
 
-function showQuizError(index) {
-  const error = get('quiz-error');
-  const field = get(`field-${index}`);
-  error.hidden = false;
-  error.textContent = `这道题还没处理。选一个最像你的答案，或选「${skipLabel}」。`;
-  const first = field.querySelector('input');
-  first.setAttribute('aria-describedby', 'quiz-error');
-  first.focus();
+function advance() {
+  if (position < questions.length - 1) {
+    goToQuestion(position + 1);
+    return;
+  }
+  const missing = firstMissing();
+  if (missing >= 0) {
+    goToQuestion(missing, '还有题目未处理，已回到第一道未答题。');
+    return;
+  }
+  location.hash = 'results';
 }
 
-function renderQuestion(question, index) {
+function renderQuiz(notice = '') {
+  const question = quiz.order[position];
   const { id, kind, text, choices } = question;
   const scene = kind === 'scenario';
   const items = scene ? quiz.choiceOrder[id].map((value) => [value, choices[value]]) : options.map((label, value) => [value, label]);
-  return `<fieldset class="question" id="field-${index}">
-    <legend><span class="question-num">${String(step * pageSize + index + 1).padStart(2, '0')}</span><span class="question-kind">${scene ? '情境选择' : '近期行为'}</span>${text}</legend>
-    <div class="options${scene ? ' scenario-options' : ''}">${[...items, [skipAnswer, skipLabel]].map(([value, label], displayIndex) => `
-      <label${value === skipAnswer ? ' class="skip-option"' : ''}>
-        <input type="radio" name="answer-${index}" value="${value === skipAnswer ? skipAnswer : displayIndex}" ${answers[id] === value ? 'checked' : ''}>
-        <span>${label}</span></label>`).join('')}</div>
-  </fieldset>`;
-}
-
-function renderQuiz() {
-  const current = pageQuestions(step);
   persist();
   get('quiz-sheet').innerHTML = `
-    <div class="progress-label"><span>第 ${step + 1} / ${pageCount} 页</span><b id="quiz-count"></b></div>
-    <progress id="quiz-progress" class="quiz-progress" aria-label="问卷完成进度" max="${questions.length}"></progress>
-    <nav id="quiz-steps" class="quiz-steps" aria-label="答题页码">${Array.from({ length: pageCount }, (_, index) => `
-      <button type="button" data-step="${index}" ${index === step ? 'aria-current="step"' : ''}>${index + 1}</button>`).join('')}
-    </nav>
-    <div class="question-intro">
-      <div><h2 id="question-group-title" tabindex="-1">第 ${step * pageSize + 1}–${step * pageSize + current.length} 题</h2><p>行为题按过去四周作答；情境题选你最可能先做的事。</p></div>
-    </div>
-    <form id="quiz-form">
-      ${current.map(renderQuestion).join('')}
-      <p class="quiz-error" id="quiz-error" role="alert" hidden></p>
+    <div class="progress-label"><span id="quiz-position">第 ${position + 1} / ${questions.length} 题</span><b id="quiz-count">已处理 ${Object.keys(answers).length} / ${questions.length} 题</b></div>
+    <progress id="quiz-progress" class="quiz-progress" aria-label="问卷完成进度" max="${questions.length}" value="${Object.keys(answers).length}"></progress>
+    <nav id="quiz-steps" class="quiz-steps" aria-label="跳到题组">${Array.from({ length: pageCount }, (_, group) => {
+      const start = group * pageSize;
+      const batch = quiz.order.slice(start, start + pageSize);
+      const complete = batch.every(({ id }) => isAnswer(id, answers[id]));
+      return `<button type="button" data-group="${group}" aria-label="第 ${start + 1}–${start + batch.length} 题${complete ? '，已处理' : ''}" ${complete ? 'class="done"' : ''} ${group === Math.floor(position / pageSize) ? 'aria-current="step"' : ''}>${group + 1}</button>`;
+    }).join('')}</nav>
+    <div id="quiz-form">
+      ${notice ? `<p class="quiz-error" role="status">${notice}</p>` : ''}
+      <section class="question" aria-labelledby="question-title">
+        <p class="question-kind">${scene ? '情境选择 · 选你最可能先做的事' : '近期行为 · 按过去四周作答'}</p>
+        <h2 id="question-title" tabindex="-1">${text}</h2>
+        <div class="options${scene ? ' scenario-options' : ''}">${[...items, [skipAnswer, skipLabel]].map(([value, label]) => `
+          <button type="button" data-choice="${value}" aria-pressed="${answers[id] === value}"${value === skipAnswer ? ' class="skip-option"' : ''}>${label}</button>`).join('')}</div>
+      </section>
       <div class="quiz-actions">
-        <button class="button secondary" id="quiz-prev" type="button" ${step === 0 ? 'disabled' : ''}>← 上一页</button>
-        <button class="button primary" type="submit">${step === pageCount - 1 ? '查看报告' : '下一页'} <span aria-hidden="true">→</span></button>
+        <button class="button secondary" id="quiz-prev" type="button" ${position === 0 ? 'disabled' : ''}>← 上一题</button>
+        <button class="button secondary" id="quiz-next" type="button" ${isAnswer(id, answers[id]) ? '' : 'hidden'}>${position === questions.length - 1 ? '查看报告' : '保留答案，下一题'} <span aria-hidden="true">→</span></button>
       </div>
-    </form>`;
-  updateProgress();
+    </div>`;
   get('quiz-steps').addEventListener('click', (event) => {
-    const button = event.target.closest('button[data-step]');
-    if (button && Number(button.dataset.step) !== step) setStep(Number(button.dataset.step));
+    const button = event.target.closest('button[data-group]');
+    if (button) goToQuestion(Number(button.dataset.group) * pageSize);
   });
-  get('quiz-prev').addEventListener('click', () => { if (step > 0) setStep(step - 1); });
-  get('quiz-form').addEventListener('change', (event) => {
-    const input = event.target;
-    if (!input.matches('input[type="radio"]')) return;
-    const { id, kind } = current[Number(input.name.slice('answer-'.length))];
-    const displayed = Number(input.value);
-    answers[id] = input.value === skipAnswer ? skipAnswer : kind === 'scenario' ? quiz.choiceOrder[id][displayed] : displayed;
-    const invalid = input.closest('fieldset').querySelector('input[aria-describedby="quiz-error"]');
-    if (invalid) { invalid.removeAttribute('aria-describedby'); get('quiz-error').hidden = true; }
+  get('quiz-prev').addEventListener('click', () => { if (position > 0) goToQuestion(position - 1); });
+  get('quiz-next').addEventListener('click', advance);
+  get('quiz-form').querySelector('.options').addEventListener('click', (event) => {
+    const button = event.target.closest('button[data-choice]');
+    if (!button) return;
+    const value = button.dataset.choice;
+    answers[id] = value === skipAnswer ? skipAnswer : Number(value);
     persist();
-    updateProgress();
-  });
-  get('quiz-form').addEventListener('submit', (event) => {
-    event.preventDefault();
-    get('quiz-form').querySelector('[aria-describedby]')?.removeAttribute('aria-describedby');
-    const missing = current.findIndex(({ id }) => !isAnswer(id, answers[id]));
-    if (missing >= 0) { showQuizError(missing); return; }
-    if (step < pageCount - 1) { setStep(step + 1); return; }
-    const firstMissing = quiz.order.findIndex(({ id }) => !isAnswer(id, answers[id]));
-    if (firstMissing >= 0) {
-      setStep(Math.floor(firstMissing / pageSize), firstMissing % pageSize);
-      return;
-    }
-    location.hash = 'results';
+    advance();
   });
 }
 
@@ -251,7 +220,7 @@ function renderResults(results) {
   get('restart').addEventListener('click', () => {
     if (!window.confirm('清除本次答案，重新开始测试？')) return;
     answers = {};
-    step = 0;
+    position = 0;
     seed = newSeed();
     quiz = makeQuiz(seed);
     get('report').replaceChildren();
