@@ -100,6 +100,7 @@ test('completes 70 shuffled items, preserves choices on reload, and scores corre
     }
 
     await page.waitForURL('**/#results');
+    await page.getByRole('heading', { name: '七项得分与行为标签' }).waitFor();
     assert.equal(sceneReloadChecked, true);
     assert.deepEqual(await page.locator('.score-list li b').evaluateAll((nodes) => nodes.map((node) => Number.parseInt(node.textContent, 10))), [100, 73, 47, 27, 0, 73, 47]);
     assert.equal(await page.locator('.insight').count(), 7);
@@ -126,6 +127,7 @@ test('completes 70 shuffled items, preserves choices on reload, and scores corre
     page.once('dialog', (dialog) => dialog.accept());
     await page.getByRole('button', { name: '重新测试' }).click();
     await page.waitForURL('**/#quiz');
+    await page.getByRole('heading', { name: '第 1–5 题', exact: true }).waitFor();
     assert.match(await page.locator('#quiz-count').innerText(), /0 \/ 70/);
     assert.equal(await page.locator('input:checked').count(), 0);
     const newSeed = await page.evaluate(() => JSON.parse(sessionStorage.getItem('seven-q-v2')).seed);
