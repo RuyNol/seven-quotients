@@ -22,4 +22,6 @@
 
 在仓库的 **Settings → Pages** 中选择 **Deploy from a branch**，分支 `main`，目录 `/docs`。页面在浏览器内计分，不需要配置任何 API 密钥。题库在 `docs/questionnaire.mjs`，计分、混排和 AI 提示词逻辑在 `docs/model.mjs`。
 
+页脚访问量通过 [Abacus](https://jasoncameron.dev/abacus) 累计。只统计正式网址的完整页面加载，不统计独立访客或标签内的答题导航。请求仅使用固定计数编号，不附带答题数据、Cookie 或来源页面地址；开启 DNT 或 GPC 时不发送。服务不可用时不影响问卷。迁移域名时需要同步更新 `docs/visits.mjs` 的线上判定和页面内容安全策略。
+
 可设置 `TEST_SITE_URL=https://ruynol.github.io/seven-quotients/` 再运行浏览器测试，验证已部署页面。

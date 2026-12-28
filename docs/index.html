@@ -4,12 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#11172b">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; connect-src https://abacus.jasoncameron.dev/hit/ruynol.github.io/seven-quotients-pageviews; base-uri 'none'; form-action 'none'">
   <meta name="description" content="70 道混排的日常行为与情境选择题，生成七维行为画像和一周小实验。">
   <title>七维观察室 · 七项能力自评</title>
   <link rel="icon" href="./star.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./style.css?v=2">
+  <link rel="stylesheet" href="./style.css?v=2.1">
   <script type="module" src="./app.mjs?v=2"></script>
+  <script type="module" src="./visits.mjs"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳至主要内容</a>
@@ -85,12 +86,15 @@
         <p>题目按年轻人的日常情境原创，未经信效度检验。IQ 是日常认知习惯，不是标准 IQ；MQ 不是人品评级；PQ 不代表体能或健康状况。作答受机会、环境和记忆影响，情境意向不是发生过的事实，分数接近时不要据此分强弱。<a href="./references.html">查看研究与机构资料 →</a></p>
         <h2>答案会发给谁？</h2>
         <p>答题和报告在浏览器里完成，答案暂存在当前标签页的会话存储中；报告页的「重新测试」会清除本次记录。可选 AI 提示词包含分数、分项摘要和你选择的场景与时间，不含逐题答案；预览、复制或打开 AI 首页都不会发送数据，只有你主动粘贴并发送时，第三方才会收到。</p>
+        <h2>访问量怎么统计？</h2>
+        <p>页脚显示的是计数功能上线后的全站页面加载次数，不是独立访客人数。刷新或打开研究来源页可能增加一次，切换答题步骤不会计数。本站向 <a href="https://jasoncameron.dev/abacus" target="_blank" rel="noopener noreferrer">Abacus</a> 发送固定的计数编号，不发送答案、分数、页面地址、Cookie 或用户 ID。服务会收到 IP 等常规连接信息；开启「请勿跟踪」或 GPC 的访问不计入。</p>
       </div>
     </section>
     <noscript><p class="sheet method-sheet">请启用 JavaScript 后使用问卷和计分功能。</p></noscript>
   </main>
   <footer class="site-footer wrap">
     <span><strong>七维观察室</strong> <span class="footer-divider">/</span> SEVEN Q LAB</span>
+    <span class="visit-badge" data-site-visits hidden>累计访问 <span>统计中…</span></span>
     <span>仅供自我探索 <span class="footer-divider">·</span> <a href="#method">计分与隐私</a> <span class="footer-divider">·</span> <a href="./references.html">研究来源</a></span>
   </footer>
 </body>

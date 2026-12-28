@@ -10,8 +10,11 @@ const files = new Map([
   ['index.html', 'text/html; charset=utf-8'], ['app.mjs', 'text/javascript; charset=utf-8'],
   ['model.mjs', 'text/javascript; charset=utf-8'], ['style.css', 'text/css; charset=utf-8'], ['star.svg', 'image/svg+xml'],
   ['questionnaire.mjs', 'text/javascript; charset=utf-8'], ['references.html', 'text/html; charset=utf-8'],
+  ['visits.mjs', 'text/javascript; charset=utf-8'],
 ]);
 const prefix = '/seven-quotients/';
+const productionSite = 'https://ruynol.github.io/seven-quotients/';
+const counterUrl = 'https://abacus.jasoncameron.dev/hit/ruynol.github.io/seven-quotients-pageviews';
 const server = createServer(async (request, response) => {
   const path = new URL(request.url, 'http://localhost').pathname;
   const filename = path.startsWith(prefix) ? path.slice(prefix.length) || 'index.html' : null;
@@ -43,6 +46,25 @@ async function screenshot(page, filename) {
   await page.screenshot({ path: join(process.env.SCREENSHOT_DIR, filename), fullPage: true });
 }
 
+async function stubCounter(page, respond = () => ({ json: { value: 123 } })) {
+  await page.route(counterUrl, async (route) => route.fulfill({
+    headers: { 'access-control-allow-origin': '*' }, ...await respond(route.request()),
+  }));
+}
+
+async function counterTestSite(page) {
+  if (url !== productionSite) {
+    // Serve the same fixtures at the real hostname to test the production-only guard offline.
+    await page.route(`${productionSite}**`, async (route) => {
+      const pathname = new URL(route.request().url()).pathname;
+      const name = pathname.slice(prefix.length) || 'index.html';
+      if (!files.has(name)) { await route.fulfill({ status: 404 }); return; }
+      await route.fulfill({ contentType: files.get(name), body: await readFile(new URL(`../docs/${name}`, import.meta.url)) });
+    });
+  }
+  return productionSite;
+}
+
 test('completes 70 shuffled items, preserves choices on reload, and scores correctly', async () => {
   const context = await browser.newContext({ viewport: { width: 1360, height: 930 } });
   try {
@@ -51,10 +73,11 @@ test('completes 70 shuffled items, preserves choices on reload, and scores corre
       Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text) => { window.copiedPrompt = text; } } });
     });
     const page = await context.newPage();
+    await stubCounter(page);
     const errors = [];
     const remoteRequests = [];
     page.on('pageerror', (error) => errors.push(String(error)));
-    page.on('request', (request) => { if (!request.url().startsWith(url)) remoteRequests.push(request.url()); });
+    page.on('request', (request) => { if (!request.url().startsWith(url) && request.url() !== counterUrl) remoteRequests.push(request.url()); });
     await page.goto(url);
     await page.getByRole('heading', { name: '这次会观察什么？' }).waitFor();
     assert.equal(await page.locator('.dimension').count(), 7);
@@ -141,6 +164,7 @@ test('works at mobile widths and redirects a report without answers', async () =
   const context = await browser.newContext({ viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true });
   try {
     const page = await context.newPage();
+    await stubCounter(page);
     const noOverflow = async () => assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     await page.goto(url);
     await noOverflow();
@@ -178,5 +202,56 @@ test('works at mobile widths and redirects a report without answers', async () =
     assert.match(await page.locator('.score-list li').first().innerText(), /未出分/);
     assert.equal(await page.locator('.radar circle').count(), 6);
     await noOverflow();
+  } finally { await context.close(); }
+});
+
+test('footer uses one shared counter per page load and sends no referral, cookies, or quiz data', async () => {
+  const context = await browser.newContext();
+  try {
+    await context.addCookies([{ name: 'test_cookie', value: 'do-not-share', url: new URL(counterUrl).origin, sameSite: 'None', secure: true }]);
+    const page = await context.newPage();
+    const origin = await counterTestSite(page);
+    const requests = [];
+    await stubCounter(page, async (request) => {
+      requests.push({ method: request.method(), body: request.postData(), headers: await request.allHeaders(), url: request.url() });
+      return { json: { value: 1233 + requests.length } };
+    });
+    await page.goto(origin);
+    await page.locator('[data-site-visits]').getByText('1,234 次', { exact: true }).waitFor();
+    await page.getByRole('link', { name: '开始测试' }).click();
+    await page.locator('#quiz-form').waitFor();
+    await page.locator('fieldset').first().locator('label').first().click();
+    assert.equal(requests.length, 1);
+    await page.reload();
+    await page.locator('[data-site-visits]').getByText('1,235 次', { exact: true }).waitFor();
+    await page.getByRole('link', { name: '研究来源', exact: true }).first().click();
+    await page.locator('[data-site-visits]').getByText('1,236 次', { exact: true }).waitFor();
+    assert.equal(requests.length, 3);
+    for (const request of requests) {
+      assert.equal(request.url, counterUrl);
+      assert.equal(request.method, 'GET');
+      assert.equal(request.body, null);
+      assert.equal(request.headers.referer, undefined);
+      assert.equal(request.headers.cookie, undefined);
+    }
+  } finally { await context.close(); }
+});
+
+test('footer count fails gracefully and is skipped when browser privacy opt-out is set', async () => {
+  const context = await browser.newContext({ viewport: { width: 320, height: 680 } });
+  try {
+    const page = await context.newPage();
+    const origin = await counterTestSite(page);
+    let hits = 0;
+    await stubCounter(page, () => { hits++; return { status: 503, json: { error: 'offline' } }; });
+    await page.goto(origin);
+    await page.locator('[data-site-visits]').getByText('暂不可用', { exact: true }).waitFor();
+    await page.getByRole('link', { name: '开始测试' }).click();
+    await page.locator('#quiz-form').waitFor();
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.addInitScript(() => Object.defineProperty(navigator, 'globalPrivacyControl', { value: true }));
+    await page.reload();
+    assert.equal(await page.locator('[data-site-visits]').isVisible(), false);
+    assert.equal(hits, 1);
   } finally { await context.close(); }
 });

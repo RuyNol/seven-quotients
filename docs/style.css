@@ -29,8 +29,10 @@ h1, h2, h3 { line-height: 1.22; }
 .wrap { width: min(1120px, calc(100% - 48px)); margin-inline: auto; }
 .site-header, .site-footer { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
 .site-header { min-height: 89px; }
-.site-footer { border-top: 1px solid var(--line); padding: 24px 0 34px; margin-top: 62px; color: var(--muted); font-size: .81rem; }
+.site-footer { flex-wrap: wrap; row-gap: 10px; border-top: 1px solid var(--line); padding: 24px 0 34px; margin-top: 62px; color: var(--muted); font-size: .81rem; }
 .site-footer strong { color: var(--text); }
+.visit-badge { display: inline-flex; align-items: baseline; gap: .5em; padding: 3px 9px; border: 1px solid var(--line); border-radius: 99px; white-space: nowrap; }
+.visit-badge span { color: var(--accent); font-variant-numeric: tabular-nums; }
 .footer-divider { margin-inline: .4em; }
 .brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 750; line-height: 1.2; }
 .brand img { display: block; }
