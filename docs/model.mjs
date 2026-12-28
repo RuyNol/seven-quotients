@@ -1,9 +1,9 @@
-import { dimensions } from './questionnaire.mjs';
+import { dimensions } from './questionnaire.mjs?v=3';
 
-export const pageSize = 5;
-export const minDimensionAnswers = 7;
-export const minFacetAnswers = 2;
+export const pageSize = 6;
+export const minDimensionAnswers = 4;
 export const skipAnswer = 'na';
+export const skipLabel = '没遇到 / 不适用';
 export const options = ['几乎没有', '少数时候', '有时', '多数时候', '几乎每次'];
 
 export const bands = [
@@ -68,7 +68,8 @@ export function normalizeAnswers(input) {
 
 function itemPoints(question, value) {
   if (!isAnswer(question.id, value) || value === skipAnswer) return null;
-  if (question.kind === 'scenario') return value * 4 / (question.choices.length - 1);
+  // The selected index refers to the original choice, not its shuffled display position.
+  if (question.kind === 'scenario') return question.points[value];
   return question.reverse ? 4 - value : value;
 }
 
@@ -76,36 +77,31 @@ function roundedScore(items) {
   return items.length ? Math.round(25 * items.reduce((total, item) => total + item.points, 0) / items.length) : null;
 }
 
-function findExample(items, high) {
-  const ranked = [...items].sort((left, right) => (
-    (high ? right.points - left.points : left.points - right.points)
-      || Number(left.question.kind === 'scenario') - Number(right.question.kind === 'scenario')
-  ));
-  const first = ranked[0];
-  if (!first) return null;
-  const { question, answer } = first;
-  return {
-    kind: question.kind,
-    topic: question.evidence,
-    response: question.kind === 'scenario' ? question.choices[answer] : options[answer],
-  };
-}
+function describeProfile(dimension, score, graded) {
+  if (score === null) return { tag: '这项线索暂不够', example: null, practice: null };
 
-function describeProfile(dimension, score, facets) {
-  if (score === null) return { tag: '这项线索暂不够', kind: 'missing', strong: null, next: null };
-  const ranked = [...facets].sort((a, b) => b.score - a.score);
-  const [first, second, last] = ranked;
-  const range = first.score - last.score;
-  if (last.score >= 65 && range < 15) {
-    return { tag: dimension.balancedTag, kind: 'balanced', strong: null, next: null, example: first.positiveExample, practiceFacet: last };
-  }
-  if (first.score >= 70 && first.score - second.score >= 12) {
-    return { tag: first.tag, kind: 'strong', strong: first, next: range >= 15 && last.score < 75 ? last : null };
-  }
-  if (range >= 15) return { tag: `可先练「${last.label}」`, kind: 'focus', strong: null, next: last };
-  // A small spread does not justify calling one facet weaker. Offer the first as a starting point.
-  const practiceFacet = facets[0];
-  return { tag: `可从「${practiceFacet.label}」试起`, kind: 'even', strong: null, next: null, practiceFacet };
+  const behavior = graded.filter(({ question }) => question.kind === 'behavior');
+  const direct = behavior.filter(({ question }) => !question.reverse);
+  const [low] = [...behavior].sort((a, b) => a.points - b.points || Number(a.question.reverse) - Number(b.question.reverse));
+  const [high] = [...direct].sort((a, b) => b.points - a.points);
+  const [scenario] = graded.filter(({ question }) => question.kind === 'scenario').sort((a, b) => b.points - a.points);
+
+  // Use an individual response rather than ranking facets on very few items.
+  // Rarely reporting a reverse statement does not establish its positive counterpart.
+  const practiceCue = low?.points <= 1 ? low : null;
+  const familiarCue = high?.points >= 3 ? high : null;
+  const scenarioCue = scenario?.points >= 3 ? scenario : null;
+  const { question, answer } = practiceCue ?? familiarCue ?? scenarioCue ?? direct[0] ?? behavior[0];
+  const facet = dimension.facets.find(({ key }) => key === question.facet);
+  return {
+    tag: `${practiceCue ? '可先练' : familiarCue ? '可换个场景试' : '可从这步试起'}：${facet.label}`,
+    example: {
+      kind: question.kind,
+      topic: question.evidence,
+      response: question.kind === 'scenario' ? question.choices[answer] : options[answer],
+    },
+    practice: { action: facet.action, check: facet.check },
+  };
 }
 
 export function scoreAnswers(answers) {
@@ -114,20 +110,12 @@ export function scoreAnswers(answers) {
     const graded = dimension.questions.map((question) => ({
       question, answer: answers[question.id], points: itemPoints(question, answers[question.id]),
     })).filter(({ points }) => points !== null);
-    const facets = dimension.facets.map((facet) => {
-      const items = graded.filter(({ question }) => question.facet === facet.key);
-      return {
-        ...facet, answered: items.length, total: dimension.questions.filter(({ facet: key }) => key === facet.key).length,
-        score: items.length >= minFacetAnswers ? roundedScore(items) : null,
-        positiveExample: findExample(items, true), growthExample: findExample(items, false),
-      };
-    });
-    const score = graded.length >= minDimensionAnswers && facets.every((facet) => facet.score !== null) ? roundedScore(graded) : null;
+    const score = graded.length >= minDimensionAnswers ? roundedScore(graded) : null;
     return {
       id: dimension.id, name: dimension.name, focus: dimension.focus, color: dimension.color, icon: dimension.icon, limit: dimension.limit,
-      score, answered: graded.length, total: dimension.questions.length, facets,
+      score, answered: graded.length, total: dimension.questions.length,
       band: bands.find(({ min, max }) => score !== null && min <= score && score <= max) ?? null,
-      ...describeProfile(dimension, score, facets),
+      ...describeProfile(dimension, score, graded),
     };
   });
 }
@@ -139,20 +127,17 @@ export function makeAiPrompt(results, settings = {}) {
     '你是我的行为复盘伙伴。请把下面的七维自评变成一份可验证的观察报告和一周小实验，用轻松、直接的简体中文，不给我贴人格标签。',
     '',
     `我希望建议优先放在「${context}」里。每天大约可以拿出 ${minutes} 分钟，不要求买工具或披露隐私。`,
-    '数据来自过去四周的行为频率自报和若干假设情境中的选择。情境意向不是发生过的事实。各维原始指标按 0–100 换算，不是常模、百分位、标准 IQ、健康指标或道德鉴定；分项题数很少。',
+    '数据来自过去四周的行为频率自报和若干假设情境中的选择。情境意向不是发生过的事实。每个维度有 6 题，至少 4 题计分才显示按 0–100 换算的站内分数，不是常模、百分位、标准 IQ、健康指标或道德鉴定。行为提示只是可试方向，不代表已确认的习惯。',
     '',
     '【本次自评摘要：没有逐题作答记录】',
-    ...results.map(({ id, focus, score, tag, answered, total, facets, strong, next }) => [
-      `- ${id}｜${focus}：${score === null ? '资料不足，未出分' : `${score}/100`}（${answered}/${total} 题计分）；站内提示：${tag}。`,
-      `  分项：${facets.map((facet) => `${facet.label} ${facet.score === null ? '证据不足' : `${facet.score}/100`}（${facet.answered}/${facet.total}）`).join('；')}。`,
-      ...(strong ? [`  相对突出线索：${strong.behavior}。`] : []),
-      ...(next ? [`  可尝试方向：${next.behavior}。`] : []),
-    ].join('\n')),
+    ...results.map(({ id, focus, score, tag, answered, total }) => (
+      `- ${id}｜${focus}：${score === null ? '资料不足，未出分' : `${score}/100`}（${answered}/${total} 题计分）；站内提示：${tag}。`
+    )),
     '',
     '【请按这五段回答】',
     '1. 一句话概览：说最值得留意的行为模式，不必硬找全局最强或最弱，也不要把几分差当成真实差距。',
-    '2. 两条行为假设：分别引用具体维度、分项与计分覆盖；对每条写「什么情境可能成立」「什么情境会反过来」。如果证据不足，就告诉我需要观察什么。如果跨维度关联，仅写成假设。',
-    '3. 一项可迁移的做法：从相对稳定的分项借一个动作，应用到另一件有价值的小事。先说为什么适用，再给一个符合我所选情境的例子。',
+    '2. 两条行为假设：引用相关维度、行为提示与计分覆盖；对每条写「什么情境可能成立」「什么情境会反过来」。如果证据不足，就告诉我需要观察什么。如果跨维度关联，仅写成假设。',
+    '3. 一项可迁移的做法：从一条行为提示选一个可试的动作，应用到另一件有价值的小事。先说为什么值得试，再给一个符合我所选情境的例子。不假定我原本就有这个习惯。',
     `4. 七天计划：最多两项，每项写成「遇到……，我就做……」，每天合计不超过 ${minutes} 分钟。给出打勾标准、条件不允许时的替代做法，以及第七天回顾时要记录的证据。`,
     '5. 两个可选追问：帮我补充场景与阻碍，不要求提供姓名、账号、聊天截图或可识别信息。',
     '',

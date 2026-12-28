@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#191425">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="description" content="仅限成年人参与的虚构情境小测。答题和计分仅在当前页面进行。">
+  <title>“yin”商测试（18+）</title>
+  <link rel="icon" href="./star.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./style.css?v=3">
+  <link rel="stylesheet" href="./yin.css">
+  <script type="module" src="./yin.mjs"></script>
+</head>
+<body class="yin-page">
+  <a class="skip-link" href="#main">跳至主要内容</a>
+  <header class="site-header wrap yin-header">
+    <a class="brand" href="./#home" aria-label="七维观察室首页">
+      <img src="./star.svg" alt="" width="38" height="38">
+      <span>七维观察室 <small>SEVEN Q LAB</small></span>
+    </a>
+    <a class="nav-link" href="./#home">← 返回首页</a>
+  </header>
+  <main id="main" class="wrap yin-main" tabindex="-1">
+    <section id="yin-gate" class="yin-gate sheet" aria-labelledby="yin-title">
+      <div class="yin-gate-copy">
+        <p class="yin-kicker"><span aria-hidden="true"></span> 成人专场 / 18+ ONLY</p>
+        <h1 id="yin-title" tabindex="-1"><span>“yin”商测试</span><span>（18+）</span></h1>
+        <p class="yin-deck">从听懂一个双关到认真开口，看看你偏好什么互动节奏。</p>
+        <p class="yin-content-note"><strong>内容提示：</strong>涉及成年人的暧昧及亲密互动情境。仅限已满 18 岁的成年人参与；不想看，可以直接离开。</p>
+        <div class="yin-actions yin-gate-actions">
+          <button type="button" class="button primary" id="yin-enter" hidden>我已满 18 岁，进入测试 <span aria-hidden="true">↗</span></button>
+          <a class="button secondary" href="./#home">不进入，返回首页</a>
+        </div>
+        <p id="yin-load-note" class="yin-muted" role="status"></p>
+        <p class="yin-privacy">不收集出生日期或身份信息。答案只留在当前打开的页面；离开或刷新即清除。</p>
+        <noscript><p class="yin-muted">请启用 JavaScript 后使用问卷和计分功能。</p></noscript>
+      </div>
+      <div class="yin-gate-art" aria-hidden="true">
+        <div class="yin-orbit yin-orbit-outer"></div>
+        <div class="yin-orbit yin-orbit-inner"></div>
+        <span class="yin-spark yin-spark-one">✦</span>
+        <span class="yin-spark yin-spark-two">✧</span>
+        <div class="yin-sticker"><strong>18<span>+</span></strong><span>AFTER HOURS</span></div>
+        <span class="yin-art-caption">SEVEN Q LAB&nbsp; / &nbsp;SIDE A</span>
+      </div>
+    </section>
+
+    <section id="yin-quiz" class="yin-narrow" aria-labelledby="yin-quiz-title" hidden>
+      <div class="yin-intro">
+        <p class="yin-kicker"><span aria-hidden="true"></span> “yin”商测试（18+） / 01</p>
+        <h1 id="yin-quiz-title">选你更可能的做法</h1>
+        <p>24 道情境与偏好题。按直觉或想象选；不适用、不确定或不想答，都可以跳过。</p>
+      </div>
+      <form id="yin-form" class="yin-form sheet" novalidate>
+        <div class="yin-progress-copy">
+          <label for="yin-progress" id="yin-progress-label">第 1 / 24 题</label>
+          <span id="yin-progress-counts"></span>
+        </div>
+        <progress id="yin-progress" class="quiz-progress" max="24" value="1"></progress>
+        <fieldset id="yin-fieldset" class="yin-fieldset">
+          <legend><h2 id="yin-question" tabindex="-1"></h2></legend>
+          <div id="yin-choices" class="yin-choices"></div>
+        </fieldset>
+        <div class="yin-question-feedback">
+          <p id="yin-question-error" role="status"></p>
+          <p id="yin-skip-note" hidden>这题已跳过，不计分。你可以改答，也可以直接继续。</p>
+        </div>
+        <div class="yin-actions yin-quiz-actions">
+          <button type="button" class="button secondary" id="yin-previous">← 上一题</button>
+          <button type="button" class="button yin-text-button" id="yin-skip">跳过此题</button>
+          <button type="submit" class="button primary" id="yin-next">下一题 →</button>
+        </div>
+      </form>
+      <div class="yin-quiz-footer">
+        <p class="yin-privacy">答案不会发送或保存；离开或刷新页面即清除。</p>
+        <button type="button" class="button yin-text-button" id="yin-quiz-restart">重新开始</button>
+      </div>
+    </section>
+
+    <section id="yin-results" class="yin-narrow" aria-labelledby="yin-results-title" hidden>
+      <div class="yin-intro">
+        <p class="yin-kicker"><span aria-hidden="true"></span> “yin”商测试（18+） / 02</p>
+        <h1 id="yin-results-title" tabindex="-1">你的亲密互动小票</h1>
+        <p id="yin-report-counts"></p>
+      </div>
+      <div class="yin-ticket" aria-labelledby="yin-overall-label">
+        <div class="yin-ticket-main">
+          <p class="yin-kicker">车速标签 / YOUR PACE</p>
+          <h2 id="yin-overall-label"></h2>
+          <p id="yin-overall-copy"></p>
+        </div>
+        <aside class="yin-ticket-aside" aria-hidden="true">
+          <span>✦</span>
+          <b>PERSONAL</b>
+          <b>EDITION</b>
+        </aside>
+      </div>
+      <div class="yin-report-grid" id="yin-report-cards"></div>
+      <aside class="yin-consent sheet" aria-labelledby="yin-consent-title">
+        <h2 id="yin-consent-title">有趣是节奏，尊重是底线。</h2>
+        <p>同意要明确、自愿、持续，任何人都可以随时改变主意。暧昧暗示、沉默、过去答应过都不能代替同意；如果有人因酒精等影响无法清楚判断或表达，就先停下。</p>
+      </aside>
+      <details class="yin-method">
+        <summary>这张小票怎么算？</summary>
+        <p>每个维度 6 题，至少答 4 题才给出标签。只按作答题的平均分换算，跳过不当 0 分。「车速」取前三个风格维度的平均，不含边界维度；有任一风格维度作答不足就不出总标签。</p>
+        <p>这只是整理你在虚构情境中的选择，不代表真实经历、能力高低、人群排名或心理诊断。</p>
+      </details>
+      <div class="yin-actions yin-results-actions">
+        <button type="button" class="button secondary" id="yin-review">← 返回改答</button>
+        <button type="button" class="button secondary" id="yin-restart">重新开始</button>
+      </div>
+    </section>
+
+    <dialog id="yin-restart-dialog" class="yin-dialog sheet" aria-labelledby="yin-restart-title">
+      <h2 id="yin-restart-title">重新开始这份测试？</h2>
+      <p>这会清除本次答案和报告，题目和选项会重新混排。</p>
+      <div class="yin-actions">
+        <button type="button" class="button secondary" id="yin-cancel-restart" autofocus>继续本次</button>
+        <button type="button" class="button primary" id="yin-confirm-restart">确认重来</button>
+      </div>
+    </dialog>
+  </main>
+  <footer class="site-footer wrap yin-footer">
+    <span><strong>七维观察室</strong> <span class="footer-divider">/</span> AFTER HOURS</span>
+    <span>仅供自我探索 <span class="footer-divider">·</span> <a href="./#home">回到首页</a></span>
+  </footer>
+</body>
+</html>

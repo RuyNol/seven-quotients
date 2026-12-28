@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#11172b">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; connect-src https://abacus.jasoncameron.dev/hit/ruynol.github.io/seven-quotients-pageviews; base-uri 'none'; form-action 'none'">
-  <meta name="description" content="70 道混排的日常行为与情境选择题，生成七维行为画像和一周小实验。">
+  <meta name="description" content="42 道混排的日常行为与短情境题，生成七维行为画像和一周小实验。">
   <title>七维观察室 · 七项能力自评</title>
   <link rel="icon" href="./star.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./style.css?v=2.1">
-  <script type="module" src="./app.mjs?v=2"></script>
+  <link rel="stylesheet" href="./style.css?v=3">
+  <script type="module" src="./app.mjs?v=3"></script>
   <script type="module" src="./visits.mjs"></script>
 </head>
 <body>
@@ -33,7 +33,7 @@
           <p>群消息让人上头时怎么回？计划突然泡汤会怎么换路？从学习、实习、朋友相处和数字生活里，看看你最近常用哪些做法。</p>
           <div class="hero-actions">
             <a class="button primary" id="start" href="#quiz">开始测试 <span aria-hidden="true">↗</span></a>
-            <span class="hero-time">70 道混排题 <b>·</b> 约 12–18 分钟</span>
+            <span class="hero-time">42 道混排题 <b>·</b> 约 6–8 分钟</span>
           </div>
         </div>
         <div class="observatory" aria-hidden="true">
@@ -46,6 +46,11 @@
         <p>不测标准 IQ，不排人群名次。</p>
       </div>
       <div class="dimensions" id="dimensions"></div>
+      <aside class="sheet side-quiz" aria-labelledby="side-quiz-title">
+        <div><p class="kicker">独立趣味小测 <span aria-hidden="true">·</span> 18+</p><h2 id="side-quiz-title">“yin”商测试（18+）</h2>
+        <p>24 道成人向情境题。单独出报告，不计入七商，进入后先确认年龄。</p></div>
+        <a class="button secondary" href="./yin.html">查看 “yin”商测试（18+） <span aria-hidden="true">→</span></a>
+      </aside>
     </section>
 
     <section id="quiz" class="view narrow" aria-labelledby="quiz-title" hidden>
@@ -53,7 +58,7 @@
       <div class="page-intro">
         <p class="kicker">02 / 能力自评</p>
         <h1 id="quiz-title" tabindex="-1">选最像你的做法</h1>
-        <p>不用猜哪项「更好」。遇到没有经历或不好判断的题，可以选「不适用 / 不确定」。当前标签页刷新后可继续。</p>
+        <p>不用猜哪项「更好」。没有经历或不好判断，可以选「没遇到 / 不适用」。当前标签页刷新后可继续。</p>
       </div>
       <div class="sheet quiz-sheet" id="quiz-sheet"></div>
     </section>
@@ -77,17 +82,17 @@
       </div>
       <div class="sheet method-sheet">
         <h2>从选择到得分</h2>
-        <p>每个维度 10 题：8 道近期行为、2 道假设情境。行为题按五档计 0–4 分，反向陈述倒计；情境题按该题观察的做法分为四档，换算为 0、4/3、8/3、4 分。情境选项没有通用的「标准答案」。以有效题平均分乘 25 并四舍五入，得到 0–100 分。七个维度不相加。</p>
-        <p>「不适用 / 不确定」不计分。每个分项至少要有 2 道有效题，每个维度至少要有 7 道、且三个分项都能计分，才显示维度分数。题目混排，情境选项顺序也会打乱，重新测试会重新抽取顺序。</p>
+        <p>每个维度 6 题：4 道近期行为（含 2 道反向题）、2 道短情境。行为题五档对应 1–5 分，反向题按 5–1 分计，统一减 1 后进入 0–4 计分。情境选项按该题观察的做法计 0–4 分，合理的不同做法可以同分。以有效题的平均计分乘 25 并四舍五入，得到 0–100 分。七个维度不相加。</p>
+        <p>「没遇到 / 不适用」不计分。每个维度至少 4 道有效题才出分。题目和情境选项均混排；重新测试会重新抽取顺序。</p>
         <h2>标签和区间是两回事</h2>
-        <p>报告标签结合三个分项有没有拉开差距、是否有较有依据的做法。相同的维度分数，也可能有不同的标签。下表只提供练习方向，不是群体常模，也没有及格线。</p>
+        <p>报告会结合具体作答，给一个行为标签、一条对应线索和一个小练习，不再细分小分数。相同的维度分数，可能有不同的标签。下表只提供练习方向，不是群体常模，也没有及格线。</p>
         <div id="method-reference"></div>
         <h2>有哪些局限？</h2>
         <p>题目按年轻人的日常情境原创，未经信效度检验。IQ 是日常认知习惯，不是标准 IQ；MQ 不是人品评级；PQ 不代表体能或健康状况。作答受机会、环境和记忆影响，情境意向不是发生过的事实，分数接近时不要据此分强弱。<a href="./references.html">查看研究与机构资料 →</a></p>
         <h2>答案会发给谁？</h2>
-        <p>答题和报告在浏览器里完成，答案暂存在当前标签页的会话存储中；报告页的「重新测试」会清除本次记录。可选 AI 提示词包含分数、分项摘要和你选择的场景与时间，不含逐题答案；预览、复制或打开 AI 首页都不会发送数据，只有你主动粘贴并发送时，第三方才会收到。</p>
+        <p>七商的答题和报告在浏览器里完成，答案暂存在当前标签页的会话存储中；报告页的「重新测试」会清除本次记录。可选 AI 提示词包含分数、标签和你选择的场景与时间，不含逐题答案；只有你主动粘贴并发送时，第三方才会收到。</p>
         <h2>访问量怎么统计？</h2>
-        <p>页脚显示的是计数功能上线后的全站页面加载次数，不是独立访客人数。刷新或打开研究来源页可能增加一次，切换答题步骤不会计数。本站向 <a href="https://jasoncameron.dev/abacus" target="_blank" rel="noopener noreferrer">Abacus</a> 发送固定的计数编号，不发送答案、分数、页面地址、Cookie 或用户 ID。服务会收到 IP 等常规连接信息；开启「请勿跟踪」或 GPC 的访问不计入。</p>
+        <p>页脚显示的是计数功能上线后七商与研究来源页的加载次数，不是独立访客人数。切换答题步骤不会计数，独立的 18+ 页面也不接入计数。计数只向 <a href="https://jasoncameron.dev/abacus" target="_blank" rel="noopener noreferrer">Abacus</a> 发送固定编号，不附带答案、分数、具体页面地址、Cookie 或用户 ID。服务会收到 IP 等常规连接信息；开启「请勿跟踪」或 GPC 的访问不计入。</p>
       </div>
     </section>
     <noscript><p class="sheet method-sheet">请启用 JavaScript 后使用问卷和计分功能。</p></noscript>

@@ -4,13 +4,16 @@ import { readFile, mkdir } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
-import { makeQuiz, options, pageCount, pageSize, skipAnswer } from '../docs/model.mjs';
+import { makeQuiz, options, pageCount, pageSize, skipAnswer, skipLabel } from '../docs/model.mjs';
+import { yinDimensions } from '../docs/yin-questions.mjs';
 
 const files = new Map([
   ['index.html', 'text/html; charset=utf-8'], ['app.mjs', 'text/javascript; charset=utf-8'],
   ['model.mjs', 'text/javascript; charset=utf-8'], ['style.css', 'text/css; charset=utf-8'], ['star.svg', 'image/svg+xml'],
   ['questionnaire.mjs', 'text/javascript; charset=utf-8'], ['references.html', 'text/html; charset=utf-8'],
   ['visits.mjs', 'text/javascript; charset=utf-8'],
+  ['yin.html', 'text/html; charset=utf-8'], ['yin.css', 'text/css; charset=utf-8'],
+  ['yin.mjs', 'text/javascript; charset=utf-8'], ['yin-model.mjs', 'text/javascript; charset=utf-8'], ['yin-questions.mjs', 'text/javascript; charset=utf-8'],
 ]);
 const prefix = '/seven-quotients/';
 const productionSite = 'https://ruynol.github.io/seven-quotients/';
@@ -65,7 +68,7 @@ async function counterTestSite(page) {
   return productionSite;
 }
 
-test('completes 70 shuffled items, preserves choices on reload, and scores correctly', async () => {
+test('completes 42 shuffled items, preserves choices on reload, and scores correctly', async () => {
   const context = await browser.newContext({ viewport: { width: 1360, height: 930 } });
   try {
     await context.addInitScript(() => {
@@ -87,10 +90,10 @@ test('completes 70 shuffled items, preserves choices on reload, and scores corre
     assert.match(await page.getByRole('alert').innerText(), /还没处理/);
     assert.equal(await page.locator(':focus').getAttribute('name'), 'answer-0');
 
-    const seed = await page.evaluate(() => JSON.parse(sessionStorage.getItem('seven-q-v2')).seed);
+    const seed = await page.evaluate(() => JSON.parse(sessionStorage.getItem('seven-q-v3')).seed);
     const { order, choiceOrder } = makeQuiz(seed);
     const points = { IQ: 4, EQ: 3, SQ: 2, AQ: 1, MQ: 0, PQ: 3, TQ: 2 };
-    const scenePoints = { IQ: 3, EQ: 2, SQ: 1, AQ: 1, MQ: 0, PQ: 2, TQ: 1 };
+    const sceneChoicesByDimension = { IQ: [0, 1], EQ: [2, 2], SQ: [1, 1], AQ: [1, 1], MQ: [0, 0], PQ: [2, 2], TQ: [1, 1] };
     let sceneReloadChecked = false;
     for (let step = 0; step < pageCount; step++) {
       const first = step * pageSize;
@@ -104,7 +107,7 @@ test('completes 70 shuffled items, preserves choices on reload, and scores corre
         let label;
         if (kind === 'scenario') {
           assert.deepEqual(await field.locator('label:not(.skip-option) span').allTextContents(), choiceOrder[id].map((value) => choices[value]));
-          label = choices[scenePoints[dimension]];
+          label = choices[sceneChoicesByDimension[dimension][Number(id.split('-')[1]) - 5]];
         } else {
           label = options[reverse ? 4 - points[dimension] : points[dimension]];
         }
@@ -115,7 +118,7 @@ test('completes 70 shuffled items, preserves choices on reload, and scores corre
         const sceneChoices = await page.locator('.scenario-options label span').allTextContents();
         await page.reload();
         assert.equal(await page.locator('input:checked').count(), pageSize);
-        assert.equal(await page.locator('#quiz-count').innerText(), `已处理 ${first + pageSize} / 70 题`);
+        assert.equal(await page.locator('#quiz-count').innerText(), `已处理 ${first + pageSize} / 42 题`);
         assert.deepEqual(await page.locator('.scenario-options label span').allTextContents(), sceneChoices);
         if (sceneChoices.length) sceneReloadChecked = true;
       }
@@ -125,9 +128,11 @@ test('completes 70 shuffled items, preserves choices on reload, and scores corre
     await page.waitForURL('**/#results');
     await page.getByRole('heading', { name: '七项得分与行为标签' }).waitFor();
     assert.equal(sceneReloadChecked, true);
-    assert.deepEqual(await page.locator('.score-list li b').evaluateAll((nodes) => nodes.map((node) => Number.parseInt(node.textContent, 10))), [100, 73, 47, 27, 0, 73, 47]);
+    assert.deepEqual(await page.locator('.score-list li b').evaluateAll((nodes) => nodes.map((node) => Number.parseInt(node.textContent, 10))), [100, 67, 67, 50, 21, 67, 50]);
     assert.equal(await page.locator('.insight').count(), 7);
-    assert.equal(await page.locator('.facet-list li').count(), 21);
+    assert.equal(await page.locator('.response-evidence').count(), 7);
+    assert.equal(await page.locator('.insight .practice').count(), 7);
+    assert.equal(await page.locator('.facet-list li').count(), 0);
     assert.equal(await page.locator('.report-reference tbody tr').count(), 4);
     await page.locator('.score-list a').first().click();
     await page.waitForURL('**/#insight-IQ');
@@ -141,7 +146,7 @@ test('completes 70 shuffled items, preserves choices on reload, and scores corre
     assert.match(prompt, /IQ｜日常认知习惯：100\/100/);
     assert.match(prompt, /朋友与合作.*5 分钟/);
     assert.ok(order.every(({ text }) => !prompt.includes(text)));
-    await screenshot(page, 'v2-report-desktop.png');
+    await screenshot(page, 'seven-report-desktop.png');
 
     await page.getByRole('link', { name: '评分说明', exact: true }).click();
     await page.getByRole('heading', { name: '怎么看这些分数？' }).waitFor();
@@ -150,10 +155,10 @@ test('completes 70 shuffled items, preserves choices on reload, and scores corre
     page.once('dialog', (dialog) => dialog.accept());
     await page.getByRole('button', { name: '重新测试' }).click();
     await page.waitForURL('**/#quiz');
-    await page.getByRole('heading', { name: '第 1–5 题', exact: true }).waitFor();
-    assert.match(await page.locator('#quiz-count').innerText(), /0 \/ 70/);
+    await page.getByRole('heading', { name: `第 1–${pageSize} 题`, exact: true }).waitFor();
+    assert.match(await page.locator('#quiz-count').innerText(), /0 \/ 42/);
     assert.equal(await page.locator('input:checked').count(), 0);
-    const newSeed = await page.evaluate(() => JSON.parse(sessionStorage.getItem('seven-q-v2')).seed);
+    const newSeed = await page.evaluate(() => JSON.parse(sessionStorage.getItem('seven-q-v3')).seed);
     assert.notEqual(seed, newSeed);
     assert.deepEqual(errors, []);
     assert.deepEqual(remoteRequests, []);
@@ -172,10 +177,10 @@ test('works at mobile widths and redirects a report without answers', async () =
     await page.goto(`${url}#results`);
     await page.waitForURL('**/#quiz');
     await noOverflow();
-    await page.getByRole('button', { name: '第 14 页', exact: true }).click();
-    for (const field of await page.locator('fieldset:visible').all()) await field.getByText('不适用 / 不确定', { exact: true }).click();
+    await page.getByRole('button', { name: `第 ${pageCount} 页`, exact: true }).click();
+    for (const field of await page.locator('fieldset:visible').all()) await field.getByText(skipLabel, { exact: true }).click();
     await page.getByRole('button', { name: '查看报告' }).click();
-    await page.getByRole('heading', { name: '第 1–5 题', exact: true }).waitFor();
+    await page.getByRole('heading', { name: `第 1–${pageSize} 题`, exact: true }).waitFor();
     assert.match(await page.getByRole('alert').innerText(), /还没处理/);
     assert.equal(await page.locator(':focus').getAttribute('name'), 'answer-0');
     await noOverflow();
@@ -186,15 +191,16 @@ test('works at mobile widths and redirects a report without answers', async () =
     assert.equal(await page.locator('.source-card').count(), 7);
     assert.equal(await page.locator('.source-list a[target="_blank"][rel="noopener noreferrer"]').count(), 9);
     await noOverflow();
-    await screenshot(page, 'v2-references-mobile.png');
+    await screenshot(page, 'references-mobile.png');
     await page.goBack();
     await page.waitForURL('**/#quiz');
-    const seed = await page.evaluate(() => JSON.parse(sessionStorage.getItem('seven-q-v2')).seed);
+    await page.locator('#quiz-form').waitFor();
+    const seed = await page.evaluate(() => JSON.parse(sessionStorage.getItem('seven-q-v3')).seed);
     const { order } = makeQuiz(seed);
     await page.evaluate(({ ids, skip }) => {
-      const state = JSON.parse(sessionStorage.getItem('seven-q-v2'));
+      const state = JSON.parse(sessionStorage.getItem('seven-q-v3'));
       state.answers = Object.fromEntries(ids.map((id) => [id, id.startsWith('IQ-') ? skip : 1]));
-      sessionStorage.setItem('seven-q-v2', JSON.stringify(state));
+      sessionStorage.setItem('seven-q-v3', JSON.stringify(state));
     }, { ids: order.map(({ id }) => id), skip: skipAnswer });
     await page.reload();
     await page.evaluate(() => { location.hash = 'results'; });
@@ -253,5 +259,86 @@ test('footer count fails gracefully and is skipped when browser privacy opt-out 
     await page.reload();
     assert.equal(await page.locator('[data-site-visits]').isVisible(), false);
     assert.equal(hits, 1);
+  } finally { await context.close(); }
+});
+
+test('adult quiz requires explicit entry, completes 24 mixed items and keeps its answers private', async () => {
+  const context = await browser.newContext({ viewport: { width: 320, height: 720 }, isMobile: true, hasTouch: true });
+  try {
+    const page = await context.newPage();
+    await stubCounter(page);
+    const external = [];
+    const adultRequests = [];
+    const errors = [];
+    let trackingAdultPage = false;
+    page.on('pageerror', (error) => errors.push(String(error)));
+    page.on('request', (request) => {
+      if (!trackingAdultPage) return;
+      if (!request.url().startsWith(url)) external.push(request.url());
+      adultRequests.push(request.url());
+    });
+    await page.goto(url);
+    await page.getByRole('link', { name: /查看 “yin”商测试/ }).click();
+    await page.waitForURL('**/yin.html');
+    trackingAdultPage = true;
+    await page.reload();
+    await page.locator('#yin-enter').waitFor();
+    const noOverflow = async () => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    assert.equal(await page.locator('#yin-quiz').isVisible(), false);
+    assert.ok(!adultRequests.some((request) => request.includes('/yin-questions.mjs')));
+    await noOverflow();
+    await screenshot(page, 'yin-gate-mobile.png');
+
+    const stored = () => page.evaluate(() => Object.fromEntries([localStorage, sessionStorage].map((store, i) => [i, Object.entries(store)])));
+    const storageBefore = await stored();
+    await page.locator('#yin-enter').click();
+    await page.locator('#yin-quiz').waitFor();
+    await page.locator('#yin-next').click();
+    assert.match(await page.locator('#yin-question-error').innerText(), /请选择/);
+    assert.equal(await page.locator(':focus').getAttribute('name'), 'choice');
+    const authored = new Map(yinDimensions.flatMap(({ id, items }) => items.map((item) => [item.text, { id, ...item }])));
+    const encountered = new Set();
+    const skipped = new Set();
+    for (let index = 0; index < 24; index++) {
+      assert.equal(await page.locator('#yin-progress-label').innerText(), `第 ${index + 1} / 24 题`);
+      const text = await page.locator('#yin-question').innerText();
+      assert.ok(!encountered.has(text));
+      encountered.add(text);
+      const { id, choices, points } = authored.get(text);
+      assert.deepEqual((await page.locator('.yin-choice > span:last-child').allTextContents()).sort(), [...choices].sort());
+      if ((id === 'care' || id === 'explore') && !skipped.has(id)) {
+        skipped.add(id);
+        await page.locator('#yin-skip').click();
+        continue;
+      }
+      const pointsToPick = id === 'care' ? Math.min(...points) : Math.max(...points);
+      const choice = choices[points.indexOf(pointsToPick)];
+      await page.locator('#yin-choices').getByText(choice, { exact: true }).click();
+      if (index === 1) {
+        await page.locator('#yin-previous').click();
+        await page.locator('#yin-next').click();
+        assert.equal(await page.locator('#yin-choices input:checked').count(), 1);
+        await noOverflow();
+      }
+      await page.locator('#yin-next').click();
+    }
+    await page.locator('#yin-results').waitFor();
+    assert.equal(encountered.size, 24);
+    assert.match(await page.locator('#yin-report-counts').innerText(), /已作答 22 · 已跳过 2/);
+    assert.notEqual(await page.locator('#yin-overall-label').innerText(), '这次先不贴标签');
+    assert.equal(await page.locator('#yin-report-cards article').count(), 4);
+    assert.match(await page.locator('.yin-report-card-care .yin-card-label').innerText(), /先停一下/);
+    assert.equal(new URL(page.url()).pathname, `${prefix}yin.html`);
+    assert.equal(new URL(page.url()).search, '');
+    assert.equal(new URL(page.url()).hash, '');
+    assert.deepEqual(await stored(), storageBefore);
+    assert.deepEqual(external, []);
+    assert.deepEqual(errors, []);
+    assert.ok(!adultRequests.some((request) => request.includes('visits.mjs')));
+    await noOverflow();
+    await screenshot(page, 'yin-report-mobile.png');
+    await page.reload();
+    await page.locator('#yin-enter').waitFor();
+    assert.equal(await page.locator('#yin-results').isVisible(), false);
   } finally { await context.close(); }
 });

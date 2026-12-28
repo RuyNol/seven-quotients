@@ -1,7 +1,7 @@
-import { aiContexts, aiMinutes, bands, isAnswer, makeAiPrompt, makeQuiz, newSeed, normalizeAnswers, options, pageCount, pageSize, questions, scoreAnswers, sections, skipAnswer } from './model.mjs?v=2';
+import { aiContexts, aiMinutes, bands, isAnswer, makeAiPrompt, makeQuiz, newSeed, normalizeAnswers, options, pageCount, pageSize, questions, scoreAnswers, sections, skipAnswer, skipLabel } from './model.mjs?v=3';
 
 const get = (id) => document.getElementById(id);
-const storageKey = 'seven-q-v2';
+const storageKey = 'seven-q-v3';
 const views = ['home', 'quiz', 'results', 'method'];
 const labels = { home: '七项能力自评', quiz: '答题', results: '观测报告', method: '评分说明' };
 let saved;
@@ -74,7 +74,7 @@ function showQuizError(index) {
   const error = get('quiz-error');
   const field = get(`field-${index}`);
   error.hidden = false;
-  error.textContent = '这道题还没处理。选一个最像你的答案；没遇到或不确定也可以选「不适用 / 不确定」。';
+  error.textContent = `这道题还没处理。选一个最像你的答案，或选「${skipLabel}」。`;
   const first = field.querySelector('input');
   first.setAttribute('aria-describedby', 'quiz-error');
   first.focus();
@@ -86,7 +86,7 @@ function renderQuestion(question, index) {
   const items = scene ? quiz.choiceOrder[id].map((value) => [value, choices[value]]) : options.map((label, value) => [value, label]);
   return `<fieldset class="question" id="field-${index}">
     <legend><span class="question-num">${String(step * pageSize + index + 1).padStart(2, '0')}</span><span class="question-kind">${scene ? '情境选择' : '近期行为'}</span>${text}</legend>
-    <div class="options${scene ? ' scenario-options' : ''}">${[...items, [skipAnswer, '不适用 / 不确定']].map(([value, label], displayIndex) => `
+    <div class="options${scene ? ' scenario-options' : ''}">${[...items, [skipAnswer, skipLabel]].map(([value, label], displayIndex) => `
       <label${value === skipAnswer ? ' class="skip-option"' : ''}>
         <input type="radio" name="answer-${index}" value="${value === skipAnswer ? skipAnswer : displayIndex}" ${answers[id] === value ? 'checked' : ''}>
         <span>${label}</span></label>`).join('')}</div>
@@ -173,35 +173,22 @@ function radar(results) {
 
 function summaryText(results) {
   const available = results.filter(({ score }) => score !== null);
-  if (!available.length) return '这次答题没有足够的线索给出维度分数。没遇过的情境不用补猜；你可以先在日常里多留意一周，或返回检查是否误选了「不适用 / 不确定」。';
-  const examples = available.filter(({ strong }) => strong).slice(0, 2);
-  const moves = available.filter(({ next }) => next).slice(0, 2);
-  return [
-    available.length < results.length ? `这次有 <strong>${available.length} 项</strong>可出分，其余留空，不按零分处理。` : '七个维度都已出分。',
-    examples.length ? `这次较明确的线索：${examples.map(({ id, tag }) => `<strong>${id}「${tag}」</strong>`).join('、')}。` : '没有必要据此给自己排出一项「最强」。',
-    moves.length ? `可以再留意：${moves.map(({ id, next }) => `${id} 的${next.label}`).join('、')}。选一个与你这周生活有关的动作就好。` : '从与你这周生活最相关的一项开始，看看同一个做法在不同情境里是否奏效。',
-  ].join('');
+  if (!available.length) return `这次答题没有足够的线索给出维度分数。没遇过的情境不用补猜；可以先在日常里留意一周，或返回检查是否误选了「${skipLabel}」。`;
+  const coverage = available.length < results.length ? `这次有 <strong>${available.length} 项</strong>可出分，其余留空，不按零分处理。` : '七个维度都已出分。';
+  return `${coverage} 每项提示都对应一条作答线索，不代表能力高低。选一个与你这周生活有关的动作试试就好。`;
 }
 
-function renderInsight({ id, name, icon, score, answered, total, kind, tag, color, limit, facets, strong, next, example, practiceFacet }) {
-  const showExample = (item) => item ? `<p><strong>${item.kind === 'scenario' ? '假设情境' : '过去四周'}：</strong>${item.topic} →「${item.response}」</p>` : '';
-  const factor = next ?? strong ?? practiceFacet;
-  const evidence = score === null
-    ? '<p>缺少足够的有效题或某个分项的覆盖，不生成整项画像。不要把未出分理解为做得不好。</p>'
-    : kind === 'balanced'
-      ? `<p>三个分项都有行为线索，可以看看这些做法在陌生场景里是否也用得上。</p>${showExample(example)}`
-      : [strong && `<p><strong>较有依据：</strong>这次更支持你会${strong.behavior}。</p>${showExample(strong.positiveExample)}`,
-        next && `<p><strong>可先观察：</strong>${next.behavior}。</p>${showExample(next.growthExample)}`,
-        !strong && !next && '<p>三个分项分数接近，不宜区分强弱。这里提供一个练习起点；也可以换成你这周更容易用到的做法。</p>'].filter(Boolean).join('');
+function renderInsight({ id, name, icon, score, answered, total, tag, color, limit, example, practice }) {
+  const evidence = example
+    ? `<p class="response-evidence"><strong>${example.kind === 'scenario' ? '假设情境的选择' : '过去四周的自报'}：</strong>${example.topic} →「${example.response}」${example.kind === 'scenario' ? '。这不代表实际发生过。' : ''}</p>`
+    : '<p>有效题不足，暂不给出整项结论。未出分不代表做得不好。</p>';
   return `<article class="sheet insight" style="--tone:${color}" id="insight-${id}" tabindex="-1">
     <div class="insight-head"><span class="dimension-icon" aria-hidden="true">${icon}</span><h3>${id} · ${name}</h3><b>${score === null ? '未出分' : `${score}<small> / 100</small>`}</b></div>
     <p class="insight-focus">${tag} <span aria-hidden="true">·</span> ${answered}/${total} 题计分</p>
     ${evidence}
-    <ul class="facet-list" aria-label="三个观察分项">${facets.map((facet) => `<li><span>${facet.label}</span><strong>${facet.score === null ? '题数不足' : `${facet.score} / 100`}</strong><small>${facet.answered}/${facet.total} 题</small></li>`).join('')}</ul>
     <p><strong>别急着下结论：</strong>${limit}</p>
-    ${!factor ? '' : `<div class="practice"><p><strong>一周小实验：</strong>${factor.action}</p>
-    <p><strong>怎么知道试过：</strong>${factor.check}</p>
-    <details><summary>看看其他场景的练习</summary><ul>${facets.filter((facet) => facet !== factor).map(({ label, action, check }) => `<li><strong>${label}：</strong>${action} ${check}</li>`).join('')}</ul></details></div>`}
+    ${!practice ? '' : `<div class="practice"><p><strong>一周小实验：</strong>${practice.action}</p>
+    <p><strong>怎么知道试过：</strong>${practice.check}</p></div>`}
   </article>`;
 }
 
@@ -214,7 +201,7 @@ function renderResults(results) {
         ${radar(results)}<p class="quiet">${hasMissing ? '未出分的轴不画数据点，也不按 0 分计算。' : '刻度每圈 25 分，外圈为 100 分。'}</p>
       </section>
       <section class="sheet scores-card" aria-labelledby="scores-title">
-        <h2 id="scores-title">七项得分与行为标签</h2><p class="quiet">标签看分项，不是按分数套等级。点开看它对应什么行为。</p>
+        <h2 id="scores-title">七项得分与行为标签</h2><p class="quiet">标签来自一条作答线索，不是按分数套等级。点开看它对应什么行为。</p>
         <ul class="score-list">${results.map(({ id, name, score, color, tag }) => `
           <li style="--tone:${color}"><div><a href="#insight-${id}"><strong><span>${id}</span> ${name}</strong><span class="score-band">${tag}</span></a><b>${score === null ? '<small>未出分</small>' : `${score}<span class="sr-only"> 分（满分 100）</span>`}</b></div>
           ${score === null ? '' : `<div class="score-track" aria-hidden="true"><i style="--score:${score}%"></i></div>`}</li>`).join('')}</ul>
@@ -230,7 +217,7 @@ function renderResults(results) {
       </section>
       <section class="sheet ai-card" id="ai-guide" tabindex="-1" aria-labelledby="ai-title">
         <p class="kicker">OPTIONAL / AI 解读</p><h2 id="ai-title">用 AI 制定一周计划</h2>
-        <p>选一个生活场景和时间预算，让 AI 帮你验证两条行为假设、做一份七天小计划。提示词包含分数、分项与行为摘要，不含逐题答案，不会自动发送。</p>
+        <p>选一个生活场景和时间预算，让 AI 帮你提出两条可验证的行为假设、做一份七天小计划。提示词包含维度得分、计分题数和行为标签，不含题目或所选答案，不会自动发送。</p>
         <div class="ai-settings">
           <label>优先场景<select id="ai-context">${aiContexts.map((context) => `<option>${context}</option>`).join('')}</select></label>
           <label>每天用时<select id="ai-minutes">${aiMinutes.map((minutes) => `<option value="${minutes}" ${minutes === 10 ? 'selected' : ''}>${minutes} 分钟</option>`).join('')}</select></label>
